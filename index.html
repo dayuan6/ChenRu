@@ -1,45 +1,395 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>AI 步态分析助手</title>
+    
+    <!-- 1. 引入 Tailwind CSS (样式) -->
     <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. 引入 FontAwesome (图标) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- 3. 引入 Alpine.js (逻辑交互) -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
+
     <style>
-      body {
-        background-color: #f3f4f6;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      }
-      /* Hide scrollbar for Chrome, Safari and Opera */
-      .no-scrollbar::-webkit-scrollbar {
-        display: none;
-      }
-      /* Hide scrollbar for IE, Edge and Firefox */
-      .no-scrollbar {
-        -ms-overflow-style: none;  /* IE and Edge */
-        scrollbar-width: none;  /* Firefox */
-      }
-      @keyframes spin {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-      }
-      .loader {
-        border-top-color: #3b82f6;
-        animation: spin 1s linear infinite;
-      }
+        /* 模拟移动端APP的容器样式 */
+        body { background-color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+        
+        /* 隐藏滚动条但保留功能 */
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* 简单的加载动画 */
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #3b82f6; border-radius: 50%; width: 32px; height: 32px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        /* 动画效果 */
+        .fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
     </style>
-  <script type="importmap">
+<script type="importmap">
 {
   "imports": {
-    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
-    "react/": "https://aistudiocdn.com/react@^19.2.0/",
     "react": "https://aistudiocdn.com/react@^19.2.0",
-    "lucide-react": "https://aistudiocdn.com/lucide-react@^0.555.0"
+    "lucide-react": "https://aistudiocdn.com/lucide-react@^0.555.0",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "vite": "https://aistudiocdn.com/vite@^7.2.4",
+    "@vitejs/plugin-react": "https://aistudiocdn.com/@vitejs/plugin-react@^5.1.1"
   }
 }
 </script>
 </head>
-  <body>
-    <div id="root"></div>
-  </body>
+
+<body class="bg-gray-100 min-h-screen text-gray-800">
+
+<!-- 核心应用容器 -->
+<div x-data="app()" x-init="initApp()" class="max-w-[480px] mx-auto bg-white min-h-screen relative shadow-2xl pb-20">
+
+    <!-- ================= 顶部导航栏 ================= -->
+    <header class="bg-blue-500 text-white p-4 sticky top-0 z-40 shadow-md">
+        <div class="flex items-center justify-between h-8">
+            <!-- 首页模式 -->
+            <template x-if="currentPage === 'home'">
+                <div class="flex items-center gap-2 fade-in">
+                    <span class="text-lg font-medium">您好，李女士 👋</span>
+                </div>
+            </template>
+
+            <!-- 非首页模式 (带返回按钮) -->
+            <template x-if="currentPage !== 'home'">
+                <div class="flex items-center w-full relative fade-in">
+                    <button @click="goHome()" class="absolute left-0 p-1 hover:bg-blue-600 rounded-full transition">
+                        <i class="fas fa-chevron-left text-xl"></i>
+                    </button>
+                    <span class="text-lg font-medium mx-auto" x-text="getPageTitle()"></span>
+                </div>
+            </template>
+        </div>
+    </header>
+
+    <!-- ================= 1. 首页 (Home) ================= -->
+    <div x-show="currentPage === 'home'" class="p-4 space-y-6 fade-in" style="display: none;">
+        
+        <!-- 最近报告卡片 -->
+        <div class="bg-white border border-gray-100 rounded-2xl shadow-lg p-5">
+            <h3 class="text-gray-700 font-semibold mb-4">您最近的步态分析报告</h3>
+            <p class="text-xs text-gray-400 mb-6">分析日期: 2025年10月28日</p>
+
+            <div class="space-y-4 mb-6">
+                <div class="flex justify-between items-center border-b border-gray-50 pb-2">
+                    <span class="text-gray-600 text-sm">整体步态评分</span>
+                    <span class="text-blue-600 font-bold text-xl">82 <span class="text-sm text-gray-400 font-normal">/ 100</span></span>
+                </div>
+                <div class="flex justify-between items-center border-b border-gray-50 pb-2">
+                    <span class="text-gray-600 text-sm">平衡性</span>
+                    <span class="text-green-500 font-medium text-sm">稳定</span>
+                </div>
+                <div class="flex justify-between items-center pb-2">
+                    <span class="text-gray-600 text-sm">步频</span>
+                    <span class="text-blue-500 font-medium text-sm">略有改善</span>
+                </div>
+            </div>
+
+            <button @click="navigateTo('report')" class="w-full bg-blue-500 text-white py-3 rounded-xl font-medium hover:bg-blue-600 transition flex items-center justify-center gap-2">
+                查看完整报告 <i class="fas fa-arrow-right text-sm"></i>
+            </button>
+        </div>
+
+        <!-- 最新成就 -->
+        <div>
+            <h4 class="text-gray-500 text-sm font-bold mb-3">最新成就</h4>
+            <div class="flex gap-3">
+                <span class="bg-green-100 text-green-700 px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1">
+                    <i class="fas fa-check-circle"></i> 平衡性改善
+                </span>
+                <span class="bg-blue-100 text-blue-700 px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1">
+                    <i class="fas fa-chart-line"></i> 步频稳定
+                </span>
+            </div>
+        </div>
+
+        <!-- 下一步行动 -->
+        <div>
+            <h4 class="text-gray-500 text-sm font-bold mb-3">下一步</h4>
+            <p class="text-xs text-gray-400 mb-3">录制新的行走视频以更新您的步态报告</p>
+            <button @click="navigateTo('record')" class="w-full bg-white border border-blue-400 text-blue-500 py-3 rounded-xl font-medium hover:bg-blue-50 transition">
+                录制新步态视频
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= 2. 录制页 (Record) ================= -->
+    <div x-show="currentPage === 'record'" class="p-4 flex flex-col h-[80vh] fade-in" style="display: none;">
+        
+        <!-- 视频取景框 -->
+        <div class="flex-grow bg-gray-200 rounded-xl overflow-hidden relative mb-6 shadow-inner flex items-center justify-center">
+            
+            <!-- 摄像头未开启提示 -->
+            <div x-show="!cameraActive && !isAnalyzing" class="text-center text-gray-400">
+                <i class="fas fa-video text-4xl mb-2 opacity-50"></i>
+                <p>点击下方按钮开启摄像头</p>
+            </div>
+
+            <!-- 视频流 -->
+            <video x-ref="videoRef" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover bg-black" :class="cameraActive ? 'opacity-100' : 'opacity-0'"></video>
+
+            <!-- 录制中的红点和计时 -->
+            <div x-show="isRecording" class="absolute top-4 right-4 bg-red-500 text-white px-3 py-1 rounded-full text-xs font-mono animate-pulse flex items-center gap-2 shadow-sm z-10" style="display: none;">
+                <div class="w-2 h-2 rounded-full bg-white"></div>
+                REC 00:<span x-text="timer < 10 ? '0'+timer : timer"></span>
+            </div>
+        </div>
+
+        <!-- 操作按钮区域 -->
+        <div class="space-y-4 mb-4">
+            <!-- 正常操作按钮 -->
+            <template x-if="!isAnalyzing">
+                <button 
+                    @click="toggleCameraAction()" 
+                    :class="isRecording ? 'bg-red-500 hover:bg-red-600' : 'bg-blue-500 hover:bg-blue-600'"
+                    class="w-full text-white py-4 rounded-xl font-bold text-lg shadow-lg transition transform active:scale-95 flex items-center justify-center gap-2">
+                    <span x-show="isRecording" class="w-3 h-3 bg-white rounded-sm animate-pulse" style="display: none;"></span>
+                    <span x-text="getButtonText()"></span>
+                </button>
+            </template>
+
+            <!-- AI 分析中状态 (Loading) -->
+            <div x-show="isAnalyzing" class="bg-blue-50 border border-blue-100 rounded-xl p-4 flex items-center gap-4" style="display: none;">
+                <div class="loader flex-shrink-0 border-gray-200 border-t-blue-500"></div>
+                <div>
+                    <h4 class="text-blue-800 font-bold text-sm">AI 正在分析中...</h4>
+                    <p class="text-blue-600 text-xs mt-1">正在上传云端并计算关节角度与步态参数</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 3. 报告页 (Report) ================= -->
+    <div x-show="currentPage === 'report'" class="p-4 space-y-4 fade-in" style="display: none;">
+        
+        <!-- 总分仪表盘 -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm text-center relative overflow-hidden border border-gray-100">
+            <div class="absolute top-0 left-0 w-full h-1.5 bg-blue-500"></div>
+            <p class="text-gray-500 text-sm mb-2">综合步态评分</p>
+            <h1 class="text-6xl font-bold text-blue-600 mb-2 tracking-tighter">85</h1>
+            <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-medium">状态：优秀</span>
+        </div>
+
+        <!-- 详细数据网格 -->
+        <div class="grid grid-cols-2 gap-4">
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                <p class="text-gray-400 text-xs">步频 (步/分)</p>
+                <p class="text-xl font-bold text-gray-800 mt-1">112 <span class="text-xs font-normal text-green-500 ml-1">↑ 正常</span></p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                <p class="text-gray-400 text-xs">平均步幅 (cm)</p>
+                <p class="text-xl font-bold text-gray-800 mt-1">62 <span class="text-xs font-normal text-yellow-500 ml-1">↓ 偏小</span></p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                <p class="text-gray-400 text-xs">双脚支撑期</p>
+                <p class="text-xl font-bold text-gray-800 mt-1">22% <span class="text-xs font-normal text-gray-400 ml-1">标准</span></p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                <p class="text-gray-400 text-xs">对称性偏差</p>
+                <p class="text-xl font-bold text-gray-800 mt-1">3.5% <span class="text-xs font-normal text-green-500 ml-1">良好</span></p>
+            </div>
+        </div>
+
+        <!-- 步态问题分析 -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+            <h3 class="font-bold text-gray-700 mb-4 border-l-4 border-blue-500 pl-3">AI 诊断建议</h3>
+            <ul class="space-y-4">
+                <li class="flex items-start gap-3">
+                    <i class="fas fa-exclamation-triangle text-yellow-500 mt-1"></i>
+                    <p class="text-sm text-gray-600 leading-relaxed">检测到<span class="font-bold text-gray-800">左腿抬起高度略低</span>，可能存在轻微的拖步现象。建议加强髋关节灵活性训练。</p>
+                </li>
+                <li class="flex items-start gap-3">
+                    <i class="fas fa-check-circle text-green-500 mt-1"></i>
+                    <p class="text-sm text-gray-600 leading-relaxed">上身姿态保持良好，摆臂幅度对称，行走时重心稳定。</p>
+                </li>
+            </ul>
+        </div>
+
+        <button @click="goHome()" class="w-full border border-gray-300 text-gray-600 py-3 rounded-xl mt-4 hover:bg-gray-50 transition">返回首页</button>
+    </div>
+
+    <!-- ================= 4. 历史记录 (History) ================= -->
+    <div x-show="currentPage === 'history'" class="p-4 fade-in" style="display: none;">
+        <div class="space-y-4">
+            <!-- 历史列表项 -->
+            <template x-for="item in historyItems" :key="item.date">
+                <div class="bg-white p-4 rounded-xl shadow-sm flex items-center justify-between border border-gray-100" :class="item.opacity">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-lg flex items-center justify-center font-bold text-lg" :class="item.color === 'blue' ? 'text-blue-600 bg-blue-100' : 'text-yellow-600 bg-yellow-50'">
+                            <span x-text="item.score"></span>
+                        </div>
+                        <div>
+                            <p class="font-bold text-gray-800 text-sm" x-text="item.date"></p>
+                            <p class="text-xs text-gray-400 mt-0.5" x-text="item.time"></p>
+                        </div>
+                    </div>
+                    <button class="text-gray-300 hover:text-blue-500"><i class="fas fa-chevron-right"></i></button>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    <!-- ================= 底部 Tab 导航 (风格统一) ================= -->
+    <nav class="fixed bottom-0 w-full max-w-[480px] bg-white border-t border-gray-200 flex justify-around py-3 pb-5 z-50">
+        
+        <!-- 首页 -->
+        <button @click="navigateTo('home')" class="flex flex-col items-center gap-1 transition-colors duration-200" :class="currentPage === 'home' ? 'text-blue-500' : 'text-gray-400 hover:text-gray-600'">
+            <i class="fas fa-home text-xl"></i>
+            <span class="text-[10px] font-medium">首页</span>
+        </button>
+
+        <!-- 录制 (与其他按钮保持风格一致) -->
+        <button @click="navigateTo('record')" class="flex flex-col items-center gap-1 transition-colors duration-200" :class="currentPage === 'record' ? 'text-blue-500' : 'text-gray-400 hover:text-gray-600'">
+            <i class="fas fa-video text-xl"></i>
+            <span class="text-[10px] font-medium">录制</span>
+        </button>
+
+        <!-- 历史 -->
+        <button @click="navigateTo('history')" class="flex flex-col items-center gap-1 transition-colors duration-200" :class="currentPage === 'history' ? 'text-blue-500' : 'text-gray-400 hover:text-gray-600'">
+            <i class="fas fa-history text-xl"></i>
+            <span class="text-[10px] font-medium">历史</span>
+        </button>
+
+        <!-- 我的 (占位) -->
+        <button class="flex flex-col items-center gap-1 transition-colors duration-200 text-gray-400 hover:text-gray-600">
+            <i class="fas fa-user text-xl"></i>
+            <span class="text-[10px] font-medium">我的</span>
+        </button>
+    </nav>
+
+</div>
+
+<script>
+    function app() {
+        return {
+            currentPage: 'home',
+            cameraActive: false,
+            isRecording: false,
+            isAnalyzing: false,
+            timer: 15,
+            stream: null,
+            timerInterval: null,
+            historyItems: [
+                { score: 85, date: '刚刚', time: '录制时长 00:15', color: 'blue', opacity: 'opacity-100' },
+                { score: 82, date: '2025年10月28日', time: '下午 14:30', color: 'blue', opacity: 'opacity-80' },
+                { score: 76, date: '2025年10月15日', time: '上午 09:15', color: 'yellow', opacity: 'opacity-60' }
+            ],
+
+            initApp() {
+                // 初始化完成
+            },
+
+            getPageTitle() {
+                switch(this.currentPage) {
+                    case 'record': return '录制新步态视频';
+                    case 'report': return '完整步态分析报告';
+                    case 'history': return '历史报告';
+                    default: return '';
+                }
+            },
+
+            navigateTo(page) {
+                this.currentPage = page;
+                window.scrollTo(0, 0);
+                
+                // 如果离开录制页，关闭摄像头
+                if (page !== 'record') {
+                    this.stopCamera();
+                    this.isRecording = false;
+                    this.isAnalyzing = false;
+                    if (this.timerInterval) clearInterval(this.timerInterval);
+                }
+                
+                // 如果进入录制页，自动开启摄像头
+                if (page === 'record') {
+                    this.$nextTick(() => {
+                        this.startCamera();
+                    });
+                }
+            },
+
+            goHome() {
+                this.navigateTo('home');
+            },
+
+            // 摄像头逻辑
+            async startCamera() {
+                try {
+                    this.stream = await navigator.mediaDevices.getUserMedia({ 
+                        video: { facingMode: "environment" }, 
+                        audio: false 
+                    });
+                    this.$refs.videoRef.srcObject = this.stream;
+                    this.cameraActive = true;
+                } catch (err) {
+                    console.error(err);
+                    // 在浏览器中直接打开 HTML 文件时，因安全策略可能无法访问摄像头
+                    alert("提示：请确保您使用 HTTPS 协议访问，或在本地 localhost 环境下运行。直接双击打开 HTML 文件可能无法调用摄像头。");
+                }
+            },
+
+            stopCamera() {
+                if (this.stream) {
+                    this.stream.getTracks().forEach(track => track.stop());
+                    this.stream = null;
+                }
+                this.cameraActive = false;
+            },
+
+            toggleCameraAction() {
+                if (!this.cameraActive) {
+                    this.startCamera();
+                    return;
+                }
+
+                if (!this.isRecording) {
+                    this.startRecording();
+                } else {
+                    this.finishRecording();
+                }
+            },
+
+            startRecording() {
+                this.isRecording = true;
+                this.timer = 15;
+                this.timerInterval = setInterval(() => {
+                    if (this.timer > 1) {
+                        this.timer--;
+                    } else {
+                        this.finishRecording();
+                    }
+                }, 1000);
+            },
+
+            finishRecording() {
+                clearInterval(this.timerInterval);
+                this.isRecording = false;
+                this.stopCamera();
+                this.isAnalyzing = true;
+
+                // 模拟AI分析过程
+                setTimeout(() => {
+                    this.isAnalyzing = false;
+                    this.navigateTo('report');
+                }, 3000);
+            },
+
+            getButtonText() {
+                if (!this.cameraActive) return '开启摄像头';
+                if (this.isRecording) return '完成录制 (点击停止)';
+                return '开始录制步态视频';
+            }
+        }
+    }
+</script>
+
+</body>
 </html>
