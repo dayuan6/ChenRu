@@ -1,0 +1,7 @@
+{
+  "name": "Copy of AI 步态分析助手",
+  "description": "智能步态分析应用，提供实时录制、AI 诊断与历史报告查看功能。",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
